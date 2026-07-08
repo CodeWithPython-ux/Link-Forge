@@ -16,20 +16,70 @@ def generate_short_code(length=6):
     )
 
 
-def create_short_url(db: Session, original_url: str):
+def get_url_by_short_code(
+    db: Session,
+    short_code: str
+):
 
-    while True:
+    return (
+        db.query(URL)
+        .filter(URL.short_code == short_code)
+        .first()
+    )
 
-        short_code = generate_short_code()
 
-        existing = (
+def create_short_url(
+    db: Session,
+    original_url: str,
+    custom_code: str = None
+):
+
+    original_url = str(original_url)
+
+    existing = (
+        db.query(URL)
+        .filter(URL.original_url == original_url)
+        .first()
+    )
+
+    # Duplicate original URL check
+    existing = (
+        db.query(URL)
+        .filter(URL.original_url == original_url)
+        .first()
+    )
+
+    if existing:
+        return existing
+
+    # Custom short code
+    if custom_code:
+
+        existing_code = (
             db.query(URL)
-            .filter(URL.short_code == short_code)
+            .filter(URL.short_code == custom_code)
             .first()
         )
 
-        if not existing:
-            break
+        if existing_code:
+            raise ValueError("Custom short code already exists.")
+
+        short_code = custom_code
+
+    else:
+
+        while True:
+
+            short_code = generate_short_code()
+
+            existing_code = (
+                db.query(URL)
+                .filter(URL.short_code == short_code)
+                .first()
+            )
+
+            if not existing_code:
+                break
 
     new_url = URL(
         original_url=original_url,
@@ -41,3 +91,38 @@ def create_short_url(db: Session, original_url: str):
     db.refresh(new_url)
 
     return new_url
+
+
+def get_all_urls(db: Session):
+
+    return (
+        db.query(URL)
+        .order_by(URL.id.desc())
+        .all()
+    )
+
+
+def delete_url(db: Session, url_id: int):
+
+    url = (
+        db.query(URL)
+        .filter(URL.id == url_id)
+        .first()
+    )
+
+    if not url:
+        return None
+
+    db.delete(url)
+    db.commit()
+
+    return url
+
+
+def get_url_analytics(db: Session, short_code: str):
+
+    return (
+        db.query(URL)
+        .filter(URL.short_code == short_code)
+        .first()
+    )
